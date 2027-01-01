@@ -21,6 +21,7 @@ The Vite build produces a static site in `dist/`. No credentials, external servi
 4. Generate a QR label, dispatch it, record retailer receipt and verify sample label `L88213`.
 5. Check the flagged sample `L88219`, issue a recall, then verify again.
 6. Try USSD/SMS, offline event queue and sync, the event ledger, district reports and CSV exports.
+7. Open **Field app** (or append `?field=1` to the prototype URL) for seven touch-friendly field roles, registered tag lookup, ready tasks, records and sync centre.
 
 ## Implemented prototype features
 
@@ -39,6 +40,7 @@ This is not a production food-safety, certification or financial platform. Every
 - `src/model.js` — event model, rules, seed and verification.
 - `src/main.jsx` — React workspaces, channel simulation, forms and reporting.
 - `src/style.css` — responsive theme and print styles.
+- `src/field-app.jsx` and `src/field-app.css` — dedicated field-device workspace, role actions, tag/label lookup and offline queue.
 - `src/model.test.js` — event transition and validation regression tests.
 
 No distribution licence has been granted. All prototype data is fictional.
