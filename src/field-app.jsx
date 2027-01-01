@@ -22,7 +22,7 @@ export function FieldApp({state,role,setRole,offline,toggleOffline,onSync,onEven
  const tasks=useMemo(()=>records.flatMap(r=>cfg.stageTasks.filter(t=>M.availableActions(r,activeRole).includes(t)&&!M.isFlagged(r)&&!(['offered_for_sale','moved'].includes(t)&&M.withdrawalActive(r))).map(type=>({record:r,type}))),[records,activeRole]);
  const relevant=state.queue.filter(e=>e.role===activeRole),lastEvents=records.flatMap(r=>r.events.map(e=>({...e,record:r}))).filter(e=>e.role===activeRole).sort((a,b)=>b.time.localeCompare(a.time)).slice(0,4);
  const lookupRecord=records.find(r=>r.id===matched);
- function lookup(value){const q=String(value).trim().toUpperCase();const r=records.find(r=>r.id.toUpperCase()===q||M.find(r,'tagged')?.data.tag?.toUpperCase()===q||M.find(r,'labelled')?.data.label?.toUpperCase()===q);setCode(value);setMatched(r?.id||null);setLookupDone(true)}
+ function lookup(value){const q=String(value).trim().toUpperCase();const r=records.find(r=>r.id.toUpperCase()===q||M.find(r,'tagged')?.data.tag?.toUpperCase()===q||M.find(r,'labelled')?.data.label?.toUpperCase()===q||M.products(r).some(p=>p.code===q));setCode(value);setMatched(r?.id||null);setLookupDone(true)}
  function chooseRole(r){setRole(r);setTab('Today');setMatched(null);setLookupDone(false);setCode('')}
  function action(type,subject){const target=subject||tasks.find(t=>t.type===type)?.record.id;onEvent(type,target,activeRole)}
  function TaskRow({task}){const r=task.record;return <button className="field-task-row" onClick={()=>action(task.type,r.id)}><div className="field-task-icon"><Tag size={20}/></div><span><strong>{M.names[task.type]}</strong><small>{r.id} · {r.species} · {r.district}</small></span><ChevronRight size={18}/></button>}

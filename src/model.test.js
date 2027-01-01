@@ -33,3 +33,40 @@ test('preconditions reject unauthorized, premature label, quantity mismatch, dup
  x=M.commit(s,{subject:'MT-1006',type:'sick_reported',role:'Farmer',data:{note:'Test'},eventId:'retry'});assert.ok(!x.error);let y=M.commit(x.state,{subject:'MT-1006',type:'sick_reported',role:'Farmer',data:{note:'Test'},eventId:'retry'});assert.ok(y.duplicate);assert.equal(x.state,y.state);
  x=M.commit(s,{subject:'MT-1007',type:'received_retail',role:'Butcher / retailer',data:{label:'L88219',retailer:'Ntinda Demo Butchery'}});assert.match(x.error,/flagged/);
 });
+
+test('pilot dataset spans seven districts with multi-retailer carcass and cut genealogy',()=>{
+ const s=M.seed();
+ assert.equal(s.records.length,35);
+ assert.equal(new Set(s.records.map(x=>x.district)).size,7);
+ assert.ok(s.records.every(M.auditOK));
+ const r=s.records.find(x=>x.id==='MT-2001');
+ assert.equal(M.products(r).filter(p=>p.type==='Carcass').length,2);
+ assert.equal(M.products(r).filter(p=>p.type==='Cut').length,4);
+ assert.equal(M.destinations(r).length,2);
+ const lookup=M.resolveLabel(s,'CUT2001-1-1');
+ assert.equal(lookup.record.id,'MT-2001');
+ assert.equal(lookup.parent.code,'C2001-1');
+ assert.ok(lookup.product.sold>0);
+ assert.equal(M.status(M.resolveLabel(s,'CUT2009-1-1').record),'Flagged');
+});
+test('mass balance, unique labels, destination matching, partial retail sale and propagated recall',()=>{
+ let s=M.seed(),subject='MT-2002'; // movement stage: cannot create carcass
+ const base=M.commit(s,{subject,type:'carcass_created',role:'Abattoir operator',data:{code:'BAD',weight:1}});assert.match(base.error,/post-mortem/);
+ subject='MT-2001'; // two existing carcasses at full batch allocation
+ let v=M.commit(s,{subject,type:'carcass_created',role:'Abattoir operator',data:{code:'EXTRA',weight:1}});assert.match(v.error,/count|weight/);
+ v=M.commit(s,{subject,type:'cut_created',role:'Abattoir operator',data:{code:'TOOHEAVY',parent:'C2001-1',cut:'Test',weight:999}});assert.match(v.error,/exceed/);
+ v=M.commit(s,{subject,type:'cut_created',role:'Abattoir operator',data:{code:'CUT2001-1-1',parent:'C2001-1',cut:'Duplicate',weight:1}});assert.match(v.error,/already exists/);
+ s=apply(s,subject,'cut_created','Abattoir operator',{code:'CUT-EXTRA-TEST',parent:'C2001-1',cut:'Reserve cut',weight:15}).state;
+ s=apply(s,subject,'cut_dispatched','Abattoir operator',{code:'CUT-EXTRA-TEST',retailer:'Fictional Test Retailer C',dispatch:'DSP-C',temperature:4}).state;
+ v=M.commit(s,{subject,type:'cut_received',role:'Butcher / retailer',data:{code:'CUT-EXTRA-TEST',retailer:'Wrong retailer'}});assert.match(v.error,/match/);
+ s=apply(s,subject,'cut_received','Butcher / retailer',{code:'CUT-EXTRA-TEST',retailer:'Fictional Test Retailer C'}).state;
+ s=apply(s,subject,'cut_sold','Butcher / retailer',{code:'CUT-EXTRA-TEST',weight:5,price:50000}).state;
+ v=M.commit(s,{subject,type:'cut_sold',role:'Butcher / retailer',data:{code:'CUT-EXTRA-TEST',weight:11,price:110000}});assert.match(v.error,/available/);
+ s=apply(s,subject,'flagged','Meat inspector',{note:'Fictional safety incident'}).state;
+ s=apply(s,subject,'recalled','Regulator',{note:'Demo recall'}).state;
+ const r=M.checkLabel(s,'CUT-EXTRA-TEST');
+ assert.equal(M.destinations(r).length,3);
+ assert.ok(M.products(r).every(p=>M.productStatus(r,p)==='Recalled'));
+ v=M.commit(s,{subject,type:'cut_sold',role:'Butcher / retailer',data:{code:'CUT-EXTRA-TEST',weight:1,price:10000}});assert.match(v.error,/blocked/);
+ assert.ok(M.auditOK(r));
+});
